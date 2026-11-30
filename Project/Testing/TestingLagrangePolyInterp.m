@@ -28,8 +28,32 @@ yNormSC = vertcat(yNormSC, yNormGP_SC'); yNormSC = yNormSC';
 % GOAL: If can recreate MC runs with lagrange interp accurately then dodgy
 % hack is working
 %% interp
+% 
+% xInterpMCfromSC = LagrangeInterpND(yNormMC, rawData_SC.x, yNormSC);
 
-xInterpMCfromSC = LagrangeInterpND(yNormMC, rawData_SC.x, yNormSC);
+range = [-ones(dInputs,1), ones(dInputs,1)];  
+
+% Handle accepts d args; scalars (default) or column vectors (vectorized)
+iState = 1;
+iTime = 100;
+fh = @(varargin) lookupF(yNormSC, rawData_SC.x, [varargin{:}], iState, iTime);
+
+opts = spset('Vectorized','on', ...
+             'GridType','Clenshaw-Curtis', ...
+             'MinDepth',levelSCC, 'MaxDepth',levelSCC);   % fixed level, no adaptivity
+
+z = spvals(fh, dInputs, range, opts);
+
+% Interpolate at new points (each argument is an M x 1 vector)
+fi = spinterp(z, yNormMC(:,1), yNormMC(:,2),yNormMC(:,3),yNormMC(:,4),yNormMC(:,5),yNormMC(:,6));
+
+function out = lookupF(Y, f, X, iState, iTime)
+    [tf, loc] = ismembertol(X, Y, 1e-10, 'ByRows', true);
+    if ~all(tf)
+        error('spinterp requested points not in your data.');
+    end
+    out = f(iState,iTime,loc);
+end
 
 % errors
 xError = sqrt(sum((xInterpMCfromSC - rawData_MC.x).^2, 3));

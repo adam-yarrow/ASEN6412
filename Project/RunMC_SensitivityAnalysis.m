@@ -84,8 +84,6 @@ end
 sgtitle(sprintf('Ci vs Index for End Time of Each State - p = %i', maxTotalOrderPCE))
 
 % %% TODO - maybe compare PCE mean and variance estimates with MC response?
-% %% TODO - try different levels of approximation and see what the response is like in terms of SOBOL and MSE
-% %% TODO - generate larger MC samples proportional to higher order terms
 
 %% SOBOL Indices Generations
 [tau] = CalcSobolIdx(Cmatrix, pceData, dInputs);
@@ -104,4 +102,65 @@ for iState = 1:const.nStates
 end
 legend();
 sgtitle(sprintf('PCE SOBOL Indices vs Time For Each State - p = %i',maxTotalOrderPCE));
+
+%% Compressed Sensing Approach
+opts = spgSetParms('iterations',5000,'verbosity',0); %,...
+     % 'optTol',1e-9,'bpTol',1e-9);
+
+sigma = 1E-3; % Saying want within 0.1% error on ||Ax - b||_2 <= sigma*norm(x)
+Pp1 = factorial(dInputs + maxTotalOrderPCE) / (factorial(dInputs)*factorial(maxTotalOrderPCE));
+
+nStates = const.nStates;
+nTimes = numel(times);
+Cmatrix_L1 = NaN(Pp1, nTimes, nStates);
+
+% solve system   
+xMatrix = permute(rawData_MC.x, [3,2,1]);
+for iState = 1:nStates
+    fprintf('Running state idx: %i\n', iState)
+    % Treating each time as independent
+    WaitMessage = parfor_wait(nTimes, 'Waitbar', true);
+    parfor (iTime = 1:nTimes, 6)
+        delta = sigma*norm(xMatrix(:,iTime,iState));
+        [Cmatrix_L1(:,iTime,iState), res, gap, info] = ...
+            spg_bpdn(pceData.psiMatrix,xMatrix(:,iTime,iState),delta,opts);
+              
+        WaitMessage.Send;  
+    end    
+
+    WaitMessage.Destroy
+end
+
+% Plot Ci_L1
+figure('Name',sprintf('Ci Comparison vs Index for End Time of Each State - p = %i', maxTotalOrderPCE));
+for iState = 1:5
+    subplot(2,3,iState)
+    semilogy(abs(Cmatrix(:,end,iState)),'b.');
+    hold on;
+    semilogy(abs(Cmatrix_L1(:,end,iState)),'ro');
+    grid on;
+    xlabel('Index')
+    ylabel('|c_i|');
+    title(const.stateNames{iState});
+end
+legend('Original','L1 Regularization')
+sgtitle(sprintf('Ci vs Index for End Time of Each State - p = %i', maxTotalOrderPCE))
+
+% Generate RMSE
+RMSE_PCE_L1 = NaN(nStates, Nmc);
+xEst_L1 = NaN(Nmc, nTimes, nStates);
+for iState = 1:nStates
+    xEst_L1(:,:,iState) =  pceData.psiMatrix*Cmatrix_L1(:,:,iState);
+    RMSE_PCE_L1(iState,:) = sqrt(sum((xEst_L1(:,:,iState) - xMatrix(:,:,iState)).^2, 2));
+end
+
+figure('Name',sprintf('PCE L1 RMSE Histograms - p = %i', maxTotalOrderPCE));
+for iState = 1:nStates
+    subplot(2,3,iState);
+    histogram(RMSE_PCE_L1(iState,:)*const.statePlottingSF(iState));
+    grid on;
+    xlabel(sprintf('%s (%s)',const.stateNames{iState}, const.statePlottingUnits{iState}))
+    ylabel('Counts');
+end
+sgtitle(sprintf('PCE L1 RMSE Histograms - p = %i', maxTotalOrderPCE));
 
