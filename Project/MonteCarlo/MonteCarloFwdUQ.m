@@ -47,7 +47,7 @@ function [xStats, alphaStats, rawData] = MonteCarloFwdUQ(const,Nmc,controller,..
         % uniform distribution for Ygp = [-Ktrunc, Ktrunc]
         if fGP
             Ktrunc = stochasticParamGP.YtruncSigma;
-            Ygp(:,iMC) = Ktrunc*rand(dGP,1)
+            Ygp(:,iMC) = Ktrunc*(-1 + 2*rand(dGP,1));
             constTemp.aero.GP.Y = Ygp(:,iMC) ;
         end
 
