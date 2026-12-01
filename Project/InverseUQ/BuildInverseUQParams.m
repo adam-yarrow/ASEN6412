@@ -40,5 +40,5 @@ function const = buildBaselineGPparam(const, covInflationSF)
     const.aero.GP.fActive = true;
     const.aero.GP.dataKLE = dataKLE;
     Ktrunc = stochasticParamGP.YtruncSigma;
-    const.aero.GP.Y = Ktrunc*rand(d,1);
+    const.aero.GP.Y = Ktrunc*(-1+2*rand(d,1));
 end
