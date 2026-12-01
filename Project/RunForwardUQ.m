@@ -35,11 +35,11 @@ if fGP
 end
 
 % MC Params
-Nmc = 2561; % equiv number of points to spquad(3,5)
+Nmc = 1000; % equiv number of points to spquad(3,5)
 nSamplesPerBin = 100; % For plotting interactive histograms
 
 % Stochastic Collocation Params
-levelSCC = 5; % Level for smolyak sparse grid
+levelSCC = 6; % Level for smolyak sparse grid
 
 % Plotting
 fPlotSimData = true; % Enables/disables plotting of all trajectories from SC or MC methods

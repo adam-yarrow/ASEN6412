@@ -22,6 +22,7 @@ times = 0:const.dT:const.tEnd;
 
 % MC Params
 Nmc = 50000; 
+NmcTest = 5000;
 nSamplesPerBin = 100; % For plotting interactive histograms
 
 % PCE Parameters
@@ -49,6 +50,10 @@ end
 [xStats_MC, alphaStats_MC, rawData_MC] = MonteCarloFwdUQ(const,Nmc,controller,...
     stochasticParam, stochasticParamGP, nWorkers);
 
+% Build smaller test dataset
+[xStats_MC_TEST, alphaStats_MC_TEST, rawData_MC_TEST] = MonteCarloFwdUQ(const,NmcTest,controller,...
+    stochasticParam, stochasticParamGP, nWorkers);
+
 %% MC Plotting
 % Convergence Plotting
 plotStateMoments(const, times, xStats_MC, alphaStats_MC, 'MC');
@@ -67,11 +72,21 @@ plotMC_HistogramsInteractive(const, rawData_MC, nSamplesPerBin);
 
 %% PCE Approximation
 [Cmatrix, pceData] = FitPCE_ToMC(rawData_MC, maxTotalOrderPCE, times, fGP, dInputs, ...
-                        stochasticParam, stochasticParamGP, const, nWorkers);
+                        stochasticParam, stochasticParamGP, const, nWorkers, rawData_MC_TEST);
 
 RMSE_Mean = mean(pceData.RMSE, 2);
 RMSE_Sigma = var(pceData.RMSE, 0, 2).^0.5;
 
+
+%% TODO
+% Check if mean(xEst) == mean(x), if not then basis is not orthogonal?
+% The basis should be orthonormal because I am using uniform inputs and
+% legendre poly so i dont think this should be the case, unless there is a
+% code bug
+
+
+
+%%
 figure('Name',sprintf('Ci vs Index for End Time of Each State - p = %i', maxTotalOrderPCE));
 for iState = 1:5
     subplot(2,3,iState)
@@ -83,7 +98,27 @@ for iState = 1:5
 end
 sgtitle(sprintf('Ci vs Index for End Time of Each State - p = %i', maxTotalOrderPCE))
 
-% %% TODO - maybe compare PCE mean and variance estimates with MC response?
+% Plot mean response vs MC
+figure('Name','PCE vs MC Mean Response');
+for iState = 1:5
+    subplot(2,3,iState)
+    hold on;
+    plot(times, Cmatrix(1,:,iState)*const.statePlottingSF(iState),...
+        'b--','DisplayName','PCE C0');
+    plot(times, mean(pceData.xEst_TEST(:, :,iState),1)*const.statePlottingSF(iState),...
+        'k','DisplayName','PCE Mean');
+    plot(times, mean(rawData_MC_TEST.x(iState,:,:),3)*const.statePlottingSF(iState),...
+        'r--','DisplayName','MC Mean');
+    grid on;
+    xlabel('Time (s)')
+    ylabel(sprintf('%s (%s)', const.stateNames{iState}, const.statePlottingUnits{iState}));
+    title(const.stateNames{iState});
+    ax = gca;
+    ax.LineWidth = 2;  % Thicker axes
+    ax.FontSize = 12;
+end
+legend();
+sgtitle('Comparison of Mean Response from MC and PCE');
 
 %% SOBOL Indices Generations
 [tau] = CalcSobolIdx(Cmatrix, pceData, dInputs);
