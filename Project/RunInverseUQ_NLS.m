@@ -112,6 +112,23 @@ end
 polyOrder = [polyOrder, polyOrderAppend]
 
 nTestPoly = numel(polyOrder);
+
+%% Make Variance Bounds
+upperSigma = NaN(nTimes,nTestPoly);
+lowerSigma = NaN(nTimes,nTestPoly);
+sigmaLevel = 1;
+for iOrder = 1:nTestPoly
+    
+    nTerms = polyOrder(iOrder) + 1;
+    tMatrix = BuildCmAlphaSensitivityMatrix(t, nTerms);
+
+
+    sigmaEst = diag(sqrt(tMatrix*PVsPoly{iOrder}*tMatrix'));
+
+    upperSigma(:,iOrder) = CmAlphaVsPoly(:,iOrder) + sigmaLevel*sigmaEst;
+    lowerSigma(:,iOrder) = CmAlphaVsPoly(:,iOrder) - sigmaLevel*sigmaEst;
+end
+
 %% Plotting
 % Cost Function
 figure('Name','Inverse UQ - NLS Cost Function vs Polynomial Order');
@@ -136,11 +153,15 @@ plot(t, CM_alphaTrue,'k');
 dispNames = cell(nTestPoly+1,1);
 dispNames{1} = 'True C_M_{\alpha} - GP';
 for i = 1:nTestPoly
-    plot(t, CmAlphaVsPoly(:,i),'--');
-    dispNames{i+1} = sprintf('NLS - Polynomial Order = %i', polyOrder(i));
+    h = plot(t, CmAlphaVsPoly(:,i),'--');
+    dispNames{i+1} = sprintf('Order = %i', polyOrder(i));
+
+    fill([t;flipud(t)], [upperSigma(:,i); flipud(lowerSigma(:,i))],...
+        h.Color,'FaceAlpha',0.15, 'EdgeColor','none','HandleVisibility','off');
 end
 legend(dispNames);
 grid on;
 xlabel('Time (s)');
 ylabel('C_M_{\alpha}');
-title('Inverse UQ - C_M_{\alpha} vs Time');
+title('NLS Inverse UQ - C_M_{\alpha} vs Time with 1\sigma Bounds');
+xlim([0,max(t)]);
